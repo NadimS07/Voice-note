@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Voice Note Studio</title>
+<style>
+  :root{
+    --ink:#131009; --ink2:#1C1710; --ink3:#241D14; --line:#33291C;
+    --brass:#C9A24B; --brass-lo:#8F7538; --brass-hi:#F4D488; --parch:#F1E9D8; --mute:#B0A48C; --dim:#7A6E58;
+    --cool:#9AB6BD; --good:#8FB98F;
+    --shadow:0 30px 70px -26px rgba(0,0,0,.85), 0 10px 30px -18px rgba(201,162,75,.25);
+    --serif:Georgia,'Times New Roman',serif;
+    --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:var(--sans);color:var(--parch);background:var(--ink);min-height:100vh;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden;position:relative}
+  .bgfx{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(1200px 620px at 84% -6%, rgba(201,162,75,.20), transparent 60%),
+      radial-gradient(900px 560px at -8% 108%, rgba(143,176,184,.06), transparent 56%),
+      radial-gradient(700px 520px at 50% 120%, rgba(201,162,75,.08), transparent 70%);}
+  .bgfx::after{content:"";position:absolute;inset:0;opacity:.5;background:radial-gradient(circle at 50% 40%,transparent 60%,rgba(0,0,0,.5) 100%)}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 30px 70px;position:relative;z-index:1}
+
+  #filebanner{display:none;margin-bottom:16px;padding:12px 16px;border-radius:10px;border:1px solid rgba(201,162,75,.4);background:rgba(201,162,75,.08);color:var(--brass-hi);font-size:13px;line-height:1.55}
+
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:6px}
+  .brandchip{display:inline-flex;align-items:center;background:linear-gradient(180deg,#FBF7EE,#EAE1CE);border:1px solid rgba(201,162,75,.55);border-radius:14px;padding:11px 20px;
+    box-shadow:0 16px 34px -16px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.9)}
+  .brandchip img{height:48px;width:auto;display:block}
+  .topbar .right{font-family:var(--serif);font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:var(--dim);font-weight:700}
+
+  /* HERO */
+  .hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:10px;border-top:1px solid var(--line);margin-top:14px;padding-top:6px;min-height:clamp(420px,58vh,600px)}
+  .htext{position:relative;z-index:2}
+  .eyebrow{font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--brass);font-weight:700}
+  .wave{display:flex;align-items:flex-end;gap:5px;height:32px;margin:18px 0}
+  .wave span{width:5px;background:linear-gradient(var(--brass-hi),var(--brass-lo));border-radius:3px;opacity:.9;animation:pulse 1.4s ease-in-out infinite;box-shadow:0 0 10px rgba(201,162,75,.4)}
+  @keyframes pulse{0%,100%{height:8px}50%{height:30px}}
+  h1{font-family:var(--serif);font-weight:700;font-size:clamp(40px,6vw,72px);line-height:1.0;margin:0 0 16px;letter-spacing:-.015em}
+  h1 em{font-style:italic;background:linear-gradient(100deg,#8F7538 0%,#F4D488 30%,#FFF6DE 45%,#F4D488 60%,#8F7538 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 6s linear infinite}
+  @keyframes sheen{to{background-position:-250% 0}}
+  .lede{font-size:18px;color:var(--mute);max-width:44ch;margin:0}
+  .stage{position:relative;height:100%;min-height:440px}
+  #hero3d{position:absolute;inset:-14% -22% -14% -6%;width:128%;height:128%;display:block}
+  .stageglow{position:absolute;inset:14% 6% 14% 6%;border-radius:50%;background:radial-gradient(circle,rgba(201,162,75,.34),transparent 60%);filter:blur(30px);z-index:-1}
+
+  .card{position:relative;background:linear-gradient(180deg,var(--ink2),var(--ink));border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:26px;margin-top:6px;transition:transform .25s}
+  .card::before{content:"";position:absolute;inset:0;border-radius:20px;padding:1px;pointer-events:none;
+    background:linear-gradient(135deg,rgba(201,162,75,.6),transparent 40%,transparent 60%,rgba(201,162,75,.3));
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+  .card h2{font-family:var(--serif);font-size:17px;letter-spacing:.02em;margin:0 0 4px;font-weight:700}
+  .card .sub{font-size:13px;color:var(--mute);margin:0 0 18px}
+  .drop{border:1.5px dashed #524632;border-radius:14px;padding:36px 22px;text-align:center;cursor:pointer;transition:border-color .18s,background .18s,box-shadow .2s;
+    background:rgba(0,0,0,.25);box-shadow:inset 0 10px 30px rgba(0,0,0,.4)}
+  .drop:hover,.drop.drag{border-color:var(--brass);background:rgba(201,162,75,.07);box-shadow:inset 0 10px 34px rgba(201,162,75,.14)}
+  .drop .ic{width:54px;height:54px;margin:0 auto 13px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(180deg,var(--brass),var(--brass-lo));box-shadow:0 16px 30px -12px rgba(201,162,75,.7), inset 0 1px 0 rgba(255,255,255,.4);transform:rotate(-6deg)}
+  .drop .ic svg{stroke:#241B0A;transform:rotate(6deg)}
+  .drop b{color:var(--parch);font-weight:600}
+  input[type=file]{display:none}
+  .filerow{display:none;align-items:center;gap:14px;margin-top:16px;flex-wrap:wrap}
+  .filerow.show{display:flex}
+  .filemeta{flex:1;min-width:200px}.filemeta .name{font-weight:600;font-size:14px;word-break:break-all}.filemeta .size{font-size:12px;color:var(--mute)}
+  audio{height:38px}
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px}
+  .btn{appearance:none;border:none;cursor:pointer;font-family:var(--sans);font-weight:700;font-size:14px;padding:14px 26px;border-radius:12px;letter-spacing:.01em;transition:transform .12s,box-shadow .18s,opacity .18s}
+  .btn.primary{background:linear-gradient(180deg,var(--brass-hi),var(--brass) 55%,var(--brass-lo));color:#241B0A;box-shadow:0 16px 30px -12px rgba(201,162,75,.8), inset 0 1px 0 rgba(255,255,255,.5)}
+  .btn.primary:hover{transform:translateY(-2px)}
+  .btn.primary:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+  .toggle{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--mute);user-select:none;cursor:pointer}
+  .toggle input{accent-color:var(--brass);width:16px;height:16px}
+  select{background:var(--ink3);color:var(--parch);border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-family:var(--sans);font-size:13px;cursor:pointer}
+  .engine{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+  .engine .row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .engine .label{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);font-weight:700;margin-right:2px}
+  .keynote{font-size:11.5px;color:var(--dim);margin-top:10px;max-width:74ch}
+  .status{margin-top:18px;display:none}.status.show{display:block}
+  .bar{height:8px;border-radius:6px;background:#2A2115;overflow:hidden}
+  .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brass-lo),var(--brass-hi));transition:width .25s;box-shadow:0 0 12px rgba(201,162,75,.5)}
+  .status .line{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--mute);margin-bottom:7px}
+  .status .line b{color:var(--parch);font-weight:600}
+  .err{display:none;margin-top:16px;padding:13px 15px;border-radius:10px;border:1px solid rgba(208,138,106,.5);background:rgba(208,138,106,.08);color:#EAC1AE;font-size:13.5px}
+  .err.show{display:block}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:24px}
+  .panel{position:relative;background:linear-gradient(180deg,var(--ink2),var(--ink));border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;min-height:280px;box-shadow:var(--shadow);transition:transform .25s}
+  .panel:hover{transform:translateY(-3px)}
+  .panel .stripe{height:4px;background:linear-gradient(90deg,var(--brass-lo),var(--brass-hi))}
+  .panel.sum .stripe{background:linear-gradient(90deg,var(--cool),var(--brass-hi))}
+  .panel .phead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+  .panel .tag{font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:800}
+  .panel.raw .tag{color:var(--brass)}.panel.sum .tag{color:var(--cool)}
+  .panel .tag small{display:block;letter-spacing:.02em;text-transform:none;font-weight:400;color:var(--mute);font-size:11px;margin-top:3px}
+  .copy{appearance:none;border:1px solid var(--line);background:var(--ink3);color:var(--parch);cursor:pointer;font-size:12px;font-weight:600;padding:8px 15px;border-radius:9px;transition:all .15s}
+  .copy:hover{border-color:var(--brass);color:var(--brass)}.copy.done{border-color:var(--good);color:var(--good)}
+  .panel textarea{flex:1;width:100%;border:none;resize:vertical;background:transparent;color:var(--parch);font-family:var(--sans);font-size:15px;line-height:1.62;padding:16px 18px;min-height:216px;outline:none}
+  .panel .foot{padding:9px 18px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim);display:flex;justify-content:space-between}
+  @media (max-width:860px){ .hero{grid-template-columns:1fr;min-height:auto;gap:0} .stage{min-height:300px;order:-1} #hero3d{position:relative;inset:auto;width:100%;height:300px} .grid{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .wave span,h1 em{animation:none} .btn.primary:hover,.panel:hover{transform:none} }
+</style>
+</head>
+<body>
+<div class="bgfx" aria-hidden="true"></div>
+<div class="wrap">
+  <div id="filebanner"></div>
+
+  <div class="topbar">
+    <span class="brandchip"><img src="arista-logo.png" alt="Arista Systems Pvt. Ltd." /></span>
+    <span class="right">Voice Note Studio</span>
+  </div>
+
+  <header class="hero">
+    <div class="htext">
+      <span class="eyebrow">Transcribe · Summarize · Copy</span>
+      <div class="wave" aria-hidden="true">
+        <span style="animation-delay:0s"></span><span style="animation-delay:.15s"></span><span style="animation-delay:.3s"></span><span style="animation-delay:.1s"></span><span style="animation-delay:.25s"></span><span style="animation-delay:.05s"></span><span style="animation-delay:.2s"></span><span style="animation-delay:.35s"></span><span style="animation-delay:.12s"></span><span style="animation-delay:.28s"></span>
+      </div>
+      <h1>Voice Note <em>Studio</em></h1>
+      <p class="lede">A full transcript and a clear summary of any voice note, in seconds.</p>
+    </div>
+    <div class="stage" aria-hidden="true">
+      <div class="stageglow"></div>
+      <canvas id="hero3d"></canvas>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>1 · Add the audio</h2>
+    <p class="sub">Works with OGG, OPUS, M4A, MP3, WAV, WEBM.</p>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload an audio file">
+      <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg></div>
+      <b>Click to choose a file</b>, or drag it here
+    </div>
+    <input type="file" id="file" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav,.webm" />
+    <div class="filerow" id="filerow">
+      <div class="filemeta"><div class="name" id="fname">—</div><div class="size" id="fsize"></div></div>
+      <audio id="player" controls></audio>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="run" disabled>Transcribe &amp; summarize</button>
+      <label class="toggle"><input type="checkbox" id="translate" /> Translate to English</label>
+      <label class="toggle" style="gap:7px">Transcription
+        <select id="model" title="Larger is more accurate but slower">
+          <option value="Xenova/whisper-small.en" selected>High accuracy (recommended)</option>
+          <option value="Xenova/whisper-base.en">Faster</option>
+          <option value="Xenova/whisper-tiny.en">Fastest</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="engine">
+      <div class="row">
+        <span class="label">Summary</span>
+        <label class="toggle" style="gap:7px">Engine
+          <select id="engineSel" title="How the summary is written">
+            <option value="gemini" selected>Cloud summary (recommended)</option>
+            <option value="local">On-device (offline, rougher)</option>
+          </select>
+        </label>
+      </div>
+      <div class="keynote" id="localnote" style="display:none">Downloads a small model once (about 450 MB), then works offline. Rougher than the cloud summary.</div>
+    </div>
+
+    <div class="status" id="status">
+      <div class="line"><b id="statusMsg">Preparing…</b><span id="statusPct"></span></div>
+      <div class="bar"><i id="statusBar"></i></div>
+    </div>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section class="grid">
+    <div class="panel raw">
+      <div class="stripe"></div>
+      <div class="phead"><span class="tag">Transcript<small>Word for word, with timestamps</small></span><button class="copy" id="copyRaw" disabled>Copy</button></div>
+      <textarea id="rawText" spellcheck="false" placeholder="The transcript will appear here."></textarea>
+      <div class="foot"><span id="rawCount">0 words</span><span>Editable</span></div>
+    </div>
+    <div class="panel sum">
+      <div class="stripe"></div>
+      <div class="phead"><span class="tag">Summary<small>The key points</small></span><button class="copy" id="copySum" disabled>Copy</button></div>
+      <textarea id="sumText" spellcheck="false" placeholder="A clear summary will appear here."></textarea>
+      <div class="foot"><span id="sumCount">0 words</span><span>Editable</span></div>
+    </div>
+  </section>
+</div>
+
+<!-- 3D engine (classic script so it also runs when opened from a file) -->
+<script src="vendor/three.min.js"></script>
+<script>
+(function(){
+  var THREE=window.THREE; if(!THREE) return;
+  var canvas=document.getElementById('hero3d'); if(!canvas) return;
+  var renderer;
+  try{ renderer=new THREE.WebGLRenderer({canvas:canvas,alpha:true,antialias:true,powerPreference:'high-performance'}); }
+  catch(e){ canvas.style.display='none'; return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+
+  var scene=new THREE.Scene();
+  var camera=new THREE.PerspectiveCamera(38,1,0.1,100); camera.position.set(0,0,6.0);
+
+  // subtle deep-space backdrop
+  scene.background=null;
+  camera.fov=42; camera.position.set(0,0,9.2); camera.updateProjectionMatrix();
+
+  function radial(stops){ var c=document.createElement('canvas'); c.width=c.height=128; var g=c.getContext('2d');
+    var rg=g.createRadialGradient(64,64,0,64,64,64); stops.forEach(function(s){ rg.addColorStop(s[0],s[1]); });
+    g.fillStyle=rg; g.fillRect(0,0,128,128); var t=new THREE.CanvasTexture(c); return t; }
+
+  // starfield
+  var starN=900, sg=new THREE.BufferGeometry(), spos=new Float32Array(starN*3), scol=new Float32Array(starN*3);
+  for(var s=0;s<starN;s++){ var rr=16+Math.random()*30, aa=Math.random()*Math.PI*2, bb=Math.acos(2*Math.random()-1);
+    spos[s*3]=rr*Math.sin(bb)*Math.cos(aa); spos[s*3+1]=rr*Math.sin(bb)*Math.sin(aa); spos[s*3+2]=rr*Math.cos(bb);
+    var warm=Math.random()<0.4; scol[s*3]=1; scol[s*3+1]=warm?0.82:0.95; scol[s*3+2]=warm?0.55:0.9; }
+  sg.setAttribute('position',new THREE.BufferAttribute(spos,3)); sg.setAttribute('color',new THREE.BufferAttribute(scol,3));
+  var stars=new THREE.Points(sg,new THREE.PointsMaterial({size:0.08,vertexColors:true,transparent:true,opacity:0.9,depthWrite:false}));
+  scene.add(stars);
+
+  // solar system on a tilted plane
+  var system=new THREE.Group(); system.rotation.x=-0.95; scene.add(system);
+  scene.add(new THREE.AmbientLight(0x20180e,0.45));
+
+  // sun
+  var sun=new THREE.Mesh(new THREE.SphereGeometry(0.74,48,48), new THREE.MeshBasicMaterial({color:0xffcf7a}));
+  system.add(sun);
+  var glow=new THREE.Sprite(new THREE.SpriteMaterial({map:radial([[0,'rgba(255,224,160,1)'],[0.22,'rgba(255,180,80,0.7)'],[1,'rgba(255,150,50,0)']]),color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  glow.scale.set(4.6,4.6,1); system.add(glow);
+  var corona=new THREE.Sprite(new THREE.SpriteMaterial({map:radial([[0,'rgba(255,210,140,0.5)'],[0.5,'rgba(255,170,70,0.18)'],[1,'rgba(255,150,50,0)']]),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  corona.scale.set(8.5,8.5,1); system.add(corona);
+  var sunLight=new THREE.PointLight(0xffd28a,2.6,60); system.add(sunLight);
+
+  // planets: distance, size, color, speed, ring opacity
+  var defs=[
+    {d:1.35,s:0.11,c:0xC9A24B,spd:0.95},
+    {d:1.85,s:0.17,c:0xE9CE92,spd:0.66},
+    {d:2.40,s:0.14,c:0xB2793A,spd:0.48},
+    {d:3.05,s:0.24,c:0x9AB6BD,spd:0.34},
+    {d:3.65,s:0.19,c:0xD8A24B,spd:0.26}
+  ];
+  var planets=[];
+  for(var pi=0;pi<defs.length;pi++){ var p=defs[pi];
+    var pivot=new THREE.Group(); pivot.rotation.z=Math.random()*Math.PI*2;
+    var m=new THREE.Mesh(new THREE.SphereGeometry(p.s,28,28), new THREE.MeshStandardMaterial({color:p.c,metalness:0.55,roughness:0.5,emissive:0x0a0703,emissiveIntensity:0.25}));
+    m.position.x=p.d; pivot.add(m);
+    var ring=new THREE.Mesh(new THREE.RingGeometry(p.d-0.005,p.d+0.005,120), new THREE.MeshBasicMaterial({color:0xC9A24B,transparent:true,opacity:0.16,side:THREE.DoubleSide}));
+    system.add(ring); system.add(pivot);
+    planets.push({pivot:pivot,spd:p.spd});
+    if(pi===3){ // a small moon on the accent planet
+      var moonPivot=new THREE.Group(); var moon=new THREE.Mesh(new THREE.SphereGeometry(0.06,16,16), new THREE.MeshStandardMaterial({color:0xE9CE92,metalness:0.4,roughness:0.6}));
+      moon.position.x=0.42; moonPivot.add(moon); m.add(moonPivot); planets.push({pivot:moonPivot,spd:2.2});
+    }
+  }
+
+  // audio-reactive: sun brightens and orbits quicken while the note plays
+  var player=document.getElementById('player'), analyser=null, freq=null, actx=null, level=0;
+  function initAudio(){ if(analyser||!player) return; try{
+      var AC=window.AudioContext||window.webkitAudioContext; actx=new AC();
+      var src=actx.createMediaElementSource(player); analyser=actx.createAnalyser(); analyser.fftSize=128;
+      freq=new Uint8Array(analyser.frequencyBinCount); src.connect(analyser); analyser.connect(actx.destination);
+    }catch(e){ analyser=null; } }
+  if(player){ player.addEventListener('play',function(){ initAudio(); if(actx&&actx.state==='suspended') actx.resume(); }); }
+
+  var clock=new THREE.Clock(), px=0,py=0,tx=0,ty=0,running=true;
+  function resize(){ var w=canvas.clientWidth||1,h=canvas.clientHeight||1; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+  window.addEventListener('resize',resize); resize();
+  window.addEventListener('pointermove',function(e){ tx=(e.clientX/window.innerWidth-0.5); ty=(e.clientY/window.innerHeight-0.5); });
+  document.addEventListener('visibilitychange',function(){ running=!document.hidden; if(running) loop(); });
+
+  function loop(){ if(!running) return;
+    var t=clock.getElapsedTime();
+    if(analyser){ analyser.getByteFrequencyData(freq); var acc=0; for(var k=0;k<freq.length;k++) acc+=freq[k]; level += (Math.min(1,(acc/freq.length)/120)-level)*0.25; }
+    else level*=0.94;
+    var boost=1+level*1.6;
+    for(var q=0;q<planets.length;q++){ planets[q].pivot.rotation.z += planets[q].spd*0.01*boost; }
+    var pulse=1+level*0.4+Math.sin(t*1.5)*0.02;
+    sun.scale.setScalar(pulse); glow.scale.set(4.6*pulse,4.6*pulse,1); corona.scale.set(8.5*(1+level*0.25),8.5*(1+level*0.25),1);
+    sunLight.intensity=2.6+level*3.0;
+    px+=(tx-px)*0.05; py+=(ty-py)*0.05;
+    system.rotation.y = t*0.05 + px*0.5;
+    system.rotation.x = -0.95 - py*0.3;
+    stars.rotation.y = t*0.01;
+    renderer.render(scene,camera); requestAnimationFrame(loop);
+  }
+  loop();
+})();
+</script>
+
+<script type="module">
+/* ---- App logic (transcription + cloud summary) ---- */
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
+env.allowLocalModels = false; env.useBrowserCache = true;
+
+const $ = id => document.getElementById(id);
+const drop=$('drop'),fileInput=$('file'),filerow=$('filerow'),fname=$('fname'),fsize=$('fsize'),player=$('player'),
+  runBtn=$('run'),statusBox=$('status'),statusMsg=$('statusMsg'),statusPct=$('statusPct'),statusBar=$('statusBar'),
+  errBox=$('err'),rawText=$('rawText'),sumText=$('sumText'),copyRaw=$('copyRaw'),copySum=$('copySum'),
+  rawCount=$('rawCount'),sumCount=$('sumCount'),translateChk=$('translate'),modelSel=$('model'),engineSel=$('engineSel');
+
+let currentFile=null, transcriber=null, loadedModelId=null, busy=false;
+
+if(location.protocol==='file:'){
+  const b=$('filebanner'); b.style.display='block';
+  b.innerHTML="Heads up: this page is open from a file on your computer. The 3D and layout work, but transcription and the summary need the page served from a web address (your deployed link, or a local server).";
+}
+
+try{ const e=localStorage.getItem('vns_engine'); if(e) engineSel.value=e; }catch(e){}
+syncEngine();
+engineSel.addEventListener('change',()=>{ try{localStorage.setItem('vns_engine',engineSel.value);}catch(e){} syncEngine(); });
+function syncEngine(){ const ln=$('localnote'); if(ln) ln.style.display = engineSel.value==='local'?'block':'none'; }
+
+drop.addEventListener('click',()=>fileInput.click());
+drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fileInput.click();}});
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag');}));
+drop.addEventListener('drop',e=>{ if(e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change',e=>{ if(e.target.files[0]) setFile(e.target.files[0]); });
+function setFile(f){ currentFile=f; fname.textContent=f.name; fsize.textContent=(f.size/1024/1024).toFixed(2)+' MB · '+(f.type||'audio');
+  player.src=URL.createObjectURL(f); filerow.classList.add('show'); runBtn.disabled=false; hideErr(); }
+
+async function decodeTo16kMono(file){
+  const buf=await file.arrayBuffer(); const AC=window.AudioContext||window.webkitAudioContext; let ctx,ab;
+  try{ ctx=new AC({sampleRate:16000}); ab=await ctx.decodeAudioData(buf.slice(0)); }
+  catch(e){ ctx=new AC(); ab=await ctx.decodeAudioData(buf.slice(0)); }
+  let data;
+  if(ab.numberOfChannels>1){ const a=ab.getChannelData(0),b=ab.getChannelData(1); data=new Float32Array(a.length); for(let i=0;i<a.length;i++) data[i]=(a[i]+b[i])/2; }
+  else data=ab.getChannelData(0).slice();
+  if(ab.sampleRate!==16000) data=resample(data,ab.sampleRate,16000);
+  try{ctx.close();}catch(e){}
+  return data;
+}
+function resample(input,from,to){ if(from===to) return input; const r=from/to,n=Math.round(input.length/r),o=new Float32Array(n);
+  for(let i=0;i<n;i++){const idx=i*r,i0=Math.floor(idx),i1=Math.min(i0+1,input.length-1),f=idx-i0;o[i]=input[i0]*(1-f)+input[i1]*f;} return o; }
+
+function progressCb(label){ return p=>{
+  if(p.status==='progress'&&p.total){ setStatus(`${label}: downloading ${short(p.file)}`, Math.round(p.loaded/p.total*100)); }
+  else if(p.status==='ready'||p.status==='done'){ setStatus(`${label}: ready`,100); }
+  else if(p.status==='initiate'){ setStatus(`${label}: fetching ${short(p.file)}`,null); }
+};}
+const short=f=>(f||'').split('/').pop();
+
+function fmtTime(s){ if(s==null||isNaN(s)) return '0:00'; s=Math.max(0,Math.floor(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+
+// Remove Whisper repetition loops (e.g. "Renovator. Renovator. Renovator...")
+function cleanTranscript(t){
+  if(!t) return t;
+  // collapse runs of the same word repeated back to back
+  const words=t.trim().split(/\s+/); const out=[]; let prev='';
+  for(const w of words){ const norm=w.toLowerCase().replace(/[^a-z0-9']/g,''); if(norm && norm===prev) continue; out.push(w); prev=norm; }
+  let s=out.join(' ');
+  // collapse a short phrase/sentence repeated back to back
+  s=s.replace(/(\b[\w][^.!?]{0,60}[.!?])(?:\s*\1){1,}/gi,'$1');
+  // collapse the same 2-3 word phrase repeated many times
+  s=s.replace(/\b((?:\w+\W+){1,3}?)(\1){2,}/gi,'$1');
+  return s.replace(/\s{2,}/g,' ').trim();
+}
+
+function resolveModelId(){ let id=modelSel.value; if(translateChk.checked && id.endsWith('.en')) id=id.replace('.en',''); return id; }
+async function ensureTranscriber(){
+  const id=resolveModelId();
+  if(!transcriber||loadedModelId!==id){ setStatus('Loading transcription model (first run downloads it once)',null);
+    transcriber=await pipeline('automatic-speech-recognition',id,{quantized:true,progress_callback:progressCb('Transcriber')}); loadedModelId=id; }
+}
+
+let localSum=null;
+async function ensureLocalSum(){
+  if(!localSum){ setStatus('Loading on-device summary model (first run downloads it once, then cached)',null);
+    localSum=await pipeline('text2text-generation','Xenova/LaMini-Flan-T5-783M',{quantized:true,progress_callback:progressCb('Summary model')}); }
+}
+async function summarizeLocal(transcript){
+  await ensureLocalSum();
+  const clean=transcript.replace(/\s+/g,' ').trim();
+  setStatus('Summarizing on your device',null);
+  const prompt=`Read this voice note and write one or two clear sentences saying what the speaker is telling the listener or asking them to do. Do not add anything that is not in the message. Message: ${clean}`;
+  const r=await localSum(prompt,{max_new_tokens:100,num_beams:4,repetition_penalty:1.3,no_repeat_ngram_size:3,early_stopping:true});
+  let out=((r&&r[0]&&r[0].generated_text)||'').trim();
+  if(!out || out.split(/\s+/).length<3) out=clean;
+  return out;
+}
+async function summarizeCloud(transcript){
+  setStatus('Summarizing the note',null);
+  const res=await fetch('/api/summarize',{ method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({transcript}) });
+  if(!res.ok){ let d='';try{d=(await res.json()).error||'';}catch(e){} throw new Error(`Summary service failed (${res.status}). ${d}`); }
+  const data=await res.json();
+  return (data.summary||'').trim() || '(No summary was returned. Please try again.)';
+}
+
+runBtn.addEventListener('click', async ()=>{
+  if(busy||!currentFile) return; busy=true; hideErr(); lockUI(true);
+  rawText.value='';sumText.value='';updateCounts();copyRaw.disabled=true;copySum.disabled=true;statusBox.classList.add('show');
+  try{
+    await ensureTranscriber();
+    setStatus('Reading and decoding the audio',null);
+    const audio=await decodeTo16kMono(currentFile);
+    if(!audio||!audio.length) throw new Error('Could not read any audio from that file. Try re-exporting it as MP3 or M4A.');
+    setStatus('Transcribing — this can take a little while on longer notes',null);
+    const out=await transcriber(audio,{chunk_length_s:30,stride_length_s:5,task:translateChk.checked?'translate':'transcribe',return_timestamps:true,no_repeat_ngram_size:3,repetition_penalty:1.2});
+    let displayText, plainText;
+    if(out && out.chunks && out.chunks.length){
+      displayText = out.chunks.map(c=>{ const tt=cleanTranscript((c.text||'').trim()); return tt?('['+fmtTime(c.timestamp&&c.timestamp[0])+'] '+tt):''; }).filter(Boolean).join('\n');
+      plainText = cleanTranscript(out.chunks.map(c=>c.text||'').join(' ').trim());
+    } else {
+      plainText = cleanTranscript((out.text||'').trim());
+      displayText = plainText;
+    }
+    rawText.value=displayText||'(No speech was detected in this file.)'; updateCounts(); copyRaw.disabled=false;
+    if(plainText){
+      const summary = engineSel.value==='local' ? await summarizeLocal(plainText) : await summarizeCloud(plainText);
+      sumText.value=summary; copySum.disabled=false;
+    } else sumText.value='(Nothing to summarize.)';
+    updateCounts(); setStatus('Done',100); setTimeout(()=>statusBox.classList.remove('show'),1200);
+  }catch(err){ console.error(err);
+    const msg=(err&&err.message)||String(err);
+    const cache=/Cache|indexeddb|opfs|storage|internal error/i.test(msg);
+    showErr('Something went wrong: '+msg+(cache?' If your browser DevTools is open, uncheck Network → “Disable cache,” then hard-refresh (Ctrl+Shift+R).':' You can also try a different audio format, or switch the summary engine.'));
+    statusBox.classList.remove('show');
+  }finally{ busy=false; lockUI(false); }
+});
+
+function wireCopy(btn,ta){ btn.addEventListener('click',async()=>{ try{await navigator.clipboard.writeText(ta.value);}catch(e){ta.select();document.execCommand('copy');}
+  const o=btn.textContent;btn.textContent='Copied';btn.classList.add('done');setTimeout(()=>{btn.textContent=o;btn.classList.remove('done');},1500); }); }
+wireCopy(copyRaw,rawText); wireCopy(copySum,sumText);
+
+rawText.addEventListener('input',updateCounts); sumText.addEventListener('input',updateCounts);
+function words(s){s=s.trim();return s?s.split(/\s+/).length:0;}
+function updateCounts(){ rawCount.textContent=words(rawText.value)+' words'; sumCount.textContent=words(sumText.value)+' words'; }
+function setStatus(m,pct){ statusMsg.textContent=m; if(pct==null){statusPct.textContent='';statusBar.style.width='35%';statusBar.style.opacity='.6';} else {statusPct.textContent=pct+'%';statusBar.style.opacity='1';statusBar.style.width=Math.max(3,pct)+'%';} }
+function lockUI(on){ runBtn.disabled=on||!currentFile; runBtn.textContent=on?'Working…':'Transcribe & summarize'; modelSel.disabled=on;translateChk.disabled=on;engineSel.disabled=on; }
+function showErr(m){errBox.textContent=m;errBox.classList.add('show');} function hideErr(){errBox.classList.remove('show');}
+</script>
+</body>
+</html>
